@@ -39,7 +39,7 @@ async function listFiles(path = ROOT) {
   const entries = await response.json();
   if (!Array.isArray(entries)) return [];
   const nested = await Promise.all(entries.map(async entry => {
-    if (entry.type === "file") return [entry];
+    if (entry.type === "file") return entry.name === ".gitkeep" ? [] : [entry];
     if (entry.type === "dir") return listFiles(entry.path);
     return [];
   }));

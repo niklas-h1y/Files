@@ -11,6 +11,10 @@
 main{width:min(850px,calc(100% - 32px));margin:70px auto}.eyebrow{color:var(--green);font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
 h1{font-size:clamp(34px,7vw,54px);letter-spacing:-.045em;margin:8px 0}.intro{color:var(--muted);max-width:620px;margin:0 0 30px}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px}.bar h2{font-size:16px;margin:0}.count{color:var(--muted);font-size:13px}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,240px);gap:10px;margin:0 0 14px}
+input,select{width:100%;min-width:0;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:12px 13px;font:inherit;outline:none}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #8b9cff22}
+.size{font-size:12px;color:var(--muted);margin-top:3px}
 #files{display:grid;gap:10px}.file{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:17px 18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-width:0}
 .meta{min-width:0}.name{font-weight:650;overflow-wrap:anywhere}.path{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin-top:3px}
 button{border:1px solid #5366ad;background:#29365f;color:#fff;padding:9px 13px;border-radius:9px;font:inherit;font-size:13px;font-weight:650;cursor:pointer;white-space:nowrap}button:hover{background:#374a83}button:disabled{opacity:.55;cursor:wait}
@@ -24,6 +28,16 @@ button{border:1px solid #5366ad;background:#29365f;color:#fff;padding:9px 13px;b
 <h1>Files</h1>
 <p class="intro">A simple index of files stored in this repository. Each file has a direct URL that returns its Base64 content.</p>
 <div class="bar"><h2>Available files</h2><span class="count" id="count">Loading…</span></div>
+<div class="tools">
+  <input id="search" type="search" placeholder="Search files…" aria-label="Search files">
+  <select id="sort" aria-label="Sort files">
+    <option value="newest">Newest first</option>
+    <option value="oldest">Oldest first</option>
+    <option value="smallest">Smallest first</option>
+    <option value="biggest">Biggest first</option>
+    <option value="alphabetical">Alphabetically</option>
+  </select>
+</div>
 <section id="files" aria-live="polite"><div class="status">Loading files from the repository…</div></section>
 <p class="notice">Files are listed by name only. Fetch the matching /Files/ path to receive its Base64 text. The repository is public, so these files are publicly accessible.</p>
 </main><div class="toast" id="toast" role="status"></div>
@@ -76,40 +90,72 @@ function showToast(message) {
   setTimeout(() => toast.classList.remove("show"), 2200);
 }
 
-async function render() {
+let allFiles = [];
+
+function formatSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function render() {
+  const container = document.getElementById("files");
+  const count = document.getElementById("count");
+  const query = document.getElementById("search").value.trim().toLowerCase();
+  const mode = document.getElementById("sort").value;
+  const files = allFiles.filter(file => file.path.toLowerCase().includes(query));
+  files.sort((a, b) => {
+    if (mode === "newest") return b.updated - a.updated || a.path.localeCompare(b.path);
+    if (mode === "oldest") return a.updated - b.updated || a.path.localeCompare(b.path);
+    if (mode === "smallest") return a.size - b.size || a.path.localeCompare(b.path);
+    if (mode === "biggest") return b.size - a.size || a.path.localeCompare(b.path);
+    return a.path.localeCompare(b.path, undefined, {numeric:true, sensitivity:"base"});
+  });
+  count.textContent = `${files.length} of ${allFiles.length} file${allFiles.length === 1 ? "" : "s"}`;
+  if (!files.length) {
+    container.innerHTML = '<div class="empty">No matching files.</div>';
+    return;
+  }
+  container.replaceChildren(...files.map(file => {
+    const row = document.createElement("article");
+    row.className = "file";
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = file.name;
+    const path = document.createElement("div");
+    path.className = "path";
+    path.textContent = file.path;
+    const size = document.createElement("div");
+    size.className = "size";
+    size.textContent = `${formatSize(file.size)} · Updated ${new Date(file.updated * 1000).toLocaleDateString()}`;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Copy fetch()";
+    button.addEventListener("click", () => copySnippet(file, button));
+    meta.append(name, path, size);
+    row.append(meta, button);
+    return row;
+  }));
+}
+
+async function loadFiles() {
   const container = document.getElementById("files");
   const count = document.getElementById("count");
   try {
-    const files = (await listFiles()).sort((a,b) => a.path.localeCompare(b.path));
-    count.textContent = `${files.length} file${files.length === 1 ? "" : "s"}`;
-    if (!files.length) {
-      container.innerHTML = '<div class="empty">No files yet. Add files to the <code>Files/</code> folder in the repository.</div>';
-      return;
-    }
-    container.replaceChildren(...files.map(file => {
-      const row = document.createElement("article");
-      row.className = "file";
-      const meta = document.createElement("div");
-      meta.className = "meta";
-      const name = document.createElement("div");
-      name.className = "name";
-      name.textContent = file.name;
-      const path = document.createElement("div");
-      path.className = "path";
-      path.textContent = file.path;
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = "Copy fetch()";
-      button.addEventListener("click", () => copySnippet(file, button));
-      meta.append(name, path);
-      row.append(meta, button);
-      return row;
-    }));
+    const base = new URL(`/${REPO}/`, window.location.origin);
+    const response = await fetch(new URL(".file-index.json", base));
+    if (!response.ok) throw new Error(`File index returned ${response.status}`);
+    allFiles = await response.json();
+    document.getElementById("search").addEventListener("input", render);
+    document.getElementById("sort").addEventListener("change", render);
+    render();
   } catch (error) {
     count.textContent = "Unavailable";
-    container.innerHTML = '<div class="empty">Could not load the file list. Check that the repository is public and the GitHub API is reachable.</div>';
+    container.innerHTML = '<div class="empty">Could not load the file index. Try again after the Pages deployment finishes.</div>';
     console.error(error);
   }
 }
-render();
+loadFiles();
 </script></body></html>

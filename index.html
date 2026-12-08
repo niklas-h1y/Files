@@ -50,7 +50,7 @@ function snippetFor(file) {
   const siteBase = new URL(`/${REPO}/`, window.location.origin);
   const relativePath = file.path.replace(/^Files\//, "");
   const fileUrl = new URL(relativePath.split("/").map(encodeURIComponent).join("/"), siteBase);
-  return `fetch(${JSON.stringify(fileUrl.href)} )`.replace(" )", ")");
+  return `fetch(${JSON.stringify(fileUrl.href)})`;
 }
 
 async function copySnippet(file, button) {

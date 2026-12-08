@@ -25,12 +25,12 @@ jobs:
       - name: Build site and Base64 file endpoints
         shell: bash
         run: |
-          mkdir -p _site/Files
+          mkdir -p _site
           cp index.html _site/index.html
           while IFS= read -r -d '' file; do
             relative="${file#Files/}"
-            mkdir -p "_site/Files/$(dirname "$relative")"
-            base64 -w 0 "$file" > "_site/Files/$relative"
+            mkdir -p "_site/$(dirname "$relative")"
+            base64 -w 0 "$file" > "_site/$relative"
           done < <(find Files -type f ! -name '.gitkeep' -print0)
           touch _site/.nojekyll
       - name: Upload Pages artifact

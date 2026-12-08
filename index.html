@@ -22,10 +22,10 @@ button{border:1px solid #5366ad;background:#29365f;color:#fff;padding:9px 13px;b
 <body><main>
 <div class="eyebrow">Public file library</div>
 <h1>Files</h1>
-<p class="intro">A simple index of files stored in this repository. Copy a ready-to-use fetch snippet to retrieve a file's Base64 content.</p>
+<p class="intro">A simple index of files stored in this repository. Each file has a direct URL that returns its Base64 content.</p>
 <div class="bar"><h2>Available files</h2><span class="count" id="count">Loading…</span></div>
 <section id="files" aria-live="polite"><div class="status">Loading files from the repository…</div></section>
-<p class="notice">Files are listed by name only. This page does not preview or link directly to file contents. The repository is public, so its files and Base64 data are still publicly retrievable by anyone who knows the repository/API address.</p>
+<p class="notice">Files are listed by name only. Fetch the matching /Files/ path to receive its Base64 text. The repository is public, so these files are publicly accessible.</p>
 </main><div class="toast" id="toast" role="status"></div>
 <script>
 const OWNER = "niklas-h1y";
@@ -47,8 +47,10 @@ async function listFiles(path = ROOT) {
 }
 
 function snippetFor(file) {
-  const blobUrl = `${API}/git/blobs/${file.sha}`;
-  return `fetch(${JSON.stringify(blobUrl)})\n  .then(response => { if (!response.ok) throw new Error("Failed to fetch Base64 data"); return response.json(); })\n  .then(data => data.content);`;
+  const siteBase = new URL(".", window.location.href);
+  const relativePath = file.path.replace(/^Files\//, "");
+  const fileUrl = new URL("Files/" + relativePath.split("/").map(encodeURIComponent).join("/"), siteBase);
+  return `fetch(${JSON.stringify(fileUrl.href)}).then(response => { if (!response.ok) throw new Error("File fetch failed"); return response.text(); });`;
 }
 
 async function copySnippet(file, button) {
@@ -58,7 +60,7 @@ async function copySnippet(file, button) {
   try {
     await navigator.clipboard.writeText(snippetFor(file));
     button.textContent = "Copied!";
-    showToast("Base64 fetch snippet copied");
+    showToast("Direct Base64 fetch snippet copied");
   } catch (error) {
     button.textContent = "Copy failed";
     showToast("Clipboard access failed. Use the site over HTTPS.");

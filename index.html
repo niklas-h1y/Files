@@ -50,7 +50,7 @@ function snippetFor(file) {
   const siteBase = new URL(`/${REPO}/`, window.location.origin);
   const relativePath = file.path.replace(/^Files\//, "");
   const fileUrl = new URL(relativePath.split("/").map(encodeURIComponent).join("/"), siteBase);
-  return `fetch(${JSON.stringify(fileUrl.href)}).then(response => response.text());`;
+  return `fetch(${JSON.stringify(fileUrl.href)} )`.replace(" )", ")");
 }
 
 async function copySnippet(file, button) {
@@ -60,7 +60,7 @@ async function copySnippet(file, button) {
   try {
     await navigator.clipboard.writeText(snippetFor(file));
     button.textContent = "Copied!";
-    showToast("Direct Base64 fetch snippet copied");
+    showToast("fetch() copied");
   } catch (error) {
     button.textContent = "Copy failed";
     showToast("Clipboard access failed. Use the site over HTTPS.");
@@ -99,7 +99,7 @@ async function render() {
       path.textContent = file.path;
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = "Copy fetch snippet";
+      button.textContent = "Copy fetch()";
       button.addEventListener("click", () => copySnippet(file, button));
       meta.append(name, path);
       row.append(meta, button);

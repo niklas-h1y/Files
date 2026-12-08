@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10131c">
+<title>Files · Base64 Library</title>
+<style>
+:root{color-scheme:dark;--bg:#0d111b;--panel:#151b29;--line:#283247;--muted:#9aa8bd;--text:#edf2fb;--accent:#8b9cff;--green:#73d6ad}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#26365b 0,transparent 55%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+main{width:min(850px,calc(100% - 32px));margin:70px auto}.eyebrow{color:var(--green);font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+h1{font-size:clamp(34px,7vw,54px);letter-spacing:-.045em;margin:8px 0}.intro{color:var(--muted);max-width:620px;margin:0 0 30px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:24px 0 12px}.bar h2{font-size:16px;margin:0}.count{color:var(--muted);font-size:13px}
+#files{display:grid;gap:10px}.file{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:17px 18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-width:0}
+.meta{min-width:0}.name{font-weight:650;overflow-wrap:anywhere}.path{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin-top:3px}
+button{border:1px solid #5366ad;background:#29365f;color:#fff;padding:9px 13px;border-radius:9px;font:inherit;font-size:13px;font-weight:650;cursor:pointer;white-space:nowrap}button:hover{background:#374a83}button:disabled{opacity:.55;cursor:wait}
+.empty,.status{padding:22px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);text-align:center}.notice{font-size:12px;color:var(--muted);margin-top:22px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#203b35;border:1px solid #326b58;color:#c7ffe9;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s}.toast.show{opacity:1}
+@media(max-width:520px){main{margin:42px auto}.file{align-items:flex-start;flex-direction:column}.file button{width:100%}}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">Public file library</div>
+<h1>Files</h1>
+<p class="intro">A simple index of files stored in this repository. Copy a ready-to-use fetch snippet to retrieve a file's Base64 content.</p>
+<div class="bar"><h2>Available files</h2><span class="count" id="count">Loading…</span></div>
+<section id="files" aria-live="polite"><div class="status">Loading files from the repository…</div></section>
+<p class="notice">Files are listed by name only. This page does not preview or link directly to file contents. The repository is public, so its files and Base64 data are still publicly retrievable by anyone who knows the repository/API address.</p>
+</main><div class="toast" id="toast" role="status"></div>
+<script>
+const OWNER = "niklas-h1y";
+const REPO = "Files";
+const ROOT = "Files";
+const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
+
+async function listFiles(path = ROOT) {
+  const response = await fetch(`${API}/contents/${path.split("/").map(encodeURIComponent).join("/")}`);
+  if (!response.ok) throw new Error(`GitHub API returned ${response.status} while listing ${path}`);
+  const entries = await response.json();
+  if (!Array.isArray(entries)) return [];
+  const nested = await Promise.all(entries.map(async entry => {
+    if (entry.type === "file") return [entry];
+    if (entry.type === "dir") return listFiles(entry.path);
+    return [];
+  }));
+  return nested.flat();
+}
+
+function snippetFor(file) {
+  const blobUrl = `${API}/git/blobs/${file.sha}`;
+  return `fetch(${JSON.stringify(blobUrl)})\n  .then(response => { if (!response.ok) throw new Error("Failed to fetch Base64 data"); return response.json(); })\n  .then(data => data.content);`;
+}
+
+async function copySnippet(file, button) {
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = "Copying…";
+  try {
+    await navigator.clipboard.writeText(snippetFor(file));
+    button.textContent = "Copied!";
+    showToast("Base64 fetch snippet copied");
+  } catch (error) {
+    button.textContent = "Copy failed";
+    showToast("Clipboard access failed. Use the site over HTTPS.");
+  } finally {
+    setTimeout(() => { button.disabled = false; button.textContent = original; }, 1400);
+  }
+}
+
+function showToast(message) {
+  const toast = document.getElementById("toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), 2200);
+}
+
+async function render() {
+  const container = document.getElementById("files");
+  const count = document.getElementById("count");
+  try {
+    const files = (await listFiles()).sort((a,b) => a.path.localeCompare(b.path));
+    count.textContent = `${files.length} file${files.length === 1 ? "" : "s"}`;
+    if (!files.length) {
+      container.innerHTML = '<div class="empty">No files yet. Add files to the <code>Files/</code> folder in the repository.</div>';
+      return;
+    }
+    container.replaceChildren(...files.map(file => {
+      const row = document.createElement("article");
+      row.className = "file";
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const name = document.createElement("div");
+      name.className = "name";
+      name.textContent = file.name;
+      const path = document.createElement("div");
+      path.className = "path";
+      path.textContent = file.path;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Copy fetch snippet";
+      button.addEventListener("click", () => copySnippet(file, button));
+      meta.append(name, path);
+      row.append(meta, button);
+      return row;
+    }));
+  } catch (error) {
+    count.textContent = "Unavailable";
+    container.innerHTML = '<div class="empty">Could not load the file list. Check that the repository is public and the GitHub API is reachable.</div>';
+    console.error(error);
+  }
+}
+render();
+</script></body></html>

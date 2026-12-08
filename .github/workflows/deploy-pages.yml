@@ -32,6 +32,27 @@ jobs:
             mkdir -p "_site/$(dirname "$relative")"
             base64 -w 0 "$file" > "_site/$relative"
           done < <(find Files -type f ! -name '.gitkeep' -print0)
+          python3 - <<'PY'
+          import json, os, subprocess
+          records = []
+          for root, _, names in os.walk("Files"):
+              for name in names:
+                  if name == ".gitkeep":
+                      continue
+                  path = os.path.join(root, name)
+                  relative = path.removeprefix("Files/")
+                  stamp = subprocess.check_output(
+                      ["git", "log", "-1", "--format=%ct", "--", path], text=True
+                  ).strip() or "0"
+                  records.append({
+                      "name": name,
+                      "path": path,
+                      "size": os.path.getsize(path),
+                      "updated": int(stamp)
+                  })
+          with open("_site/.file-index.json", "w", encoding="utf-8") as output:
+              json.dump(records, output, ensure_ascii=False)
+          PY
           touch _site/.nojekyll
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

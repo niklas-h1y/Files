@@ -1,0 +1,3 @@
+Hello from the Files folder!
+
+This is an example file. The GitHub Pages site should list this filename and provide a button to copy its fetch() snippet.

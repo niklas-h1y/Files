@@ -49,8 +49,8 @@ async function listFiles(path = ROOT) {
 function snippetFor(file) {
   const siteBase = new URL(`/${REPO}/`, window.location.origin);
   const relativePath = file.path.replace(/^Files\//, "");
-  const fileUrl = new URL("Files/" + relativePath.split("/").map(encodeURIComponent).join("/"), siteBase);
-  return `fetch(${JSON.stringify(fileUrl.href)}).then(response => { if (!response.ok) throw new Error("File fetch failed"); return response.text(); });`;
+  const fileUrl = new URL(relativePath.split("/").map(encodeURIComponent).join("/"), siteBase);
+  return `fetch(${JSON.stringify(fileUrl.href)}).then(response => response.text());`;
 }
 
 async function copySnippet(file, button) {
